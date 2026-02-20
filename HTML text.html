@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEWG Survey Results Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --color-primary: #003d7a;
+            --color-secondary: #00a3e0;
+            --color-bg: #f8fafc;
+            --color-surface: #ffffff;
+            --color-text: #1e293b;
+            --color-text-muted: #64748b;
+            --color-border: #e2e8f0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: var(--color-bg);
+            color: var(--color-text);
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container { 
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        h1 { 
+            color: var(--color-primary);
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            font-weight: 600;
+        }
+        
+        .controls { 
+            background: var(--color-surface);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            margin-bottom: 30px;
+        }
+        
+        .controls h3 { 
+            color: var(--color-primary);
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+        
+        .survey-buttons { 
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        
+        .btn { 
+            padding: 12px 24px;
+            background: var(--color-primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: all 0.2s;
+        }
+        
+        .btn:hover { 
+            background: var(--color-secondary);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,163,224,0.3);
+        }
+        
+        .btn.active { 
+            background: var(--color-secondary);
+            box-shadow: 0 4px 12px rgba(0,163,224,0.3);
+        }
+        
+        .data-input { 
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid var(--color-border);
+        }
+        
+        textarea { 
+            width: 100%;
+            height: 120px;
+            padding: 12px;
+            border: 2px solid var(--color-border);
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            resize: vertical;
+            margin-bottom: 12px;
+        }
+        
+        textarea:focus { 
+            outline: none;
+            border-color: var(--color-secondary);
+        }
+        
+        .btn-secondary { 
+            background: var(--color-secondary);
+        }
+        
+        .charts-grid { 
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 25px;
+        }
+        
+        .chart-card { 
+            background: var(--color-surface);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        
+        .chart-title { 
+            font-size: 1.2rem;
+            color: var(--color-primary);
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+        
+        canvas { 
+            max-height: 400px;
+        }
+        
+        .loading, .no-data { 
+            text-align: center;
+            padding: 80px 20px;
+            color: var(--color-text-muted);
+            font-size: 1.1rem;
+        }
+        
+        .info-box { 
+            background: #e0f2fe;
+            border-left: 4px solid var(--color-secondary);
+            padding: 12px 16px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            color: #0c4a6e;
+            margin-top: 12px;
+        }
+        
+        footer { 
+            text-align: center;
+            margin-top: 50px;
+            padding-top: 25px;
+            border-top: 2px solid var(--color-border);
+            color: var(--color-text-muted);
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            h1 {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 MEWG Survey Results Dashboard</h1>
+        
+        <div class="controls">
+            <h3>Step 1: Select Survey Template</h3>
+            <div class="survey-buttons" id="surveyButtons">
+                <button class="btn" onclick="loadTemplate('2026')">MEWG Survey 2026</button>
+                <button class="btn" onclick="loadTemplate('custom')">Custom Survey</button>
+            </div>
+            
+            <div class="data-input">
+                <h3>Step 2: Paste Your Data (CSV Format)</h3>
+                <textarea id="dataInput" placeholder="Question,Value&#10;Core Activities - Sales,85&#10;Core Activities - Production,77&#10;..."></textarea>
+                <button class="btn btn-secondary" onclick="renderCharts()">Generate Charts</button>
+                <div class="info-box">
+                    <strong>How to use:</strong> Export your SurveyMonkey data to CSV, copy the Question and Percentage columns, paste here, and click Generate Charts.
+                </div>
+            </div>
+        </div>
+        
+        <div id="chartsContainer" class="charts-grid">
+            <div class="loading">👆 Select a template and paste your data to view charts</div>
+        </div>
+        
+        <footer>
+            China-Italy Chamber of Commerce | MEWG Dashboard | Last updated: <span id="lastUpdate"></span>
+        </footer>
+    </div>
+
+    <script>
+        const TEMPLATES = {
+            '2026': `Question,Value
+Core Activities - Sales & Marketing,85
+Core Activities - Production,77
+Core Activities - Engineering,54
+Core Activities - R&D,44
+Preferred Activities - Company Visits,34.67
+Preferred Activities - Business Seminars,18.67
+Preferred Activities - Italian Companies,13.33
+Priority Topics - Skills & Training,13.11
+Priority Topics - IP Protection,13.11
+Priority Topics - Productivity/Tech,12.30
+Main Challenges - Local Competition,85
+Main Challenges - Geopolitical,59
+Main Challenges - Tech Changes,34
+Supply Profile - Metals & Alloys,54
+Supply Profile - Mechanical Components,73
+Supply Profile - Automotive,86
+Supply Profile - Factory Automation,70
+Supply Profile - Industrial Machinery,72`
+        };
+
+        let chartInstances = [];
+
+        function loadTemplate(templateId) {
+            document.querySelectorAll('.survey-buttons .btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            if (templateId !== 'custom') {
+                document.getElementById('dataInput').value = TEMPLATES[templateId];
+            } else {
+                document.getElementById('dataInput').value = '';
+            }
+        }
+
+        function parseCSV(text) {
+            const lines = text.trim().split('\n');
+            const data = {};
+            
+            for (let i = 1; i < lines.length; i++) {
+                const [question, value] = lines[i].split(',');
+                if (!question || !value) continue;
+                
+                const category = question.split(' - ')[0].trim();
+                const item = question.split(' - ')[1]?.trim() || question.trim();
+                
+                if (!data[category]) data[category] = [];
+                data[category].push({ label: item, value: parseFloat(value) });
+            }
+            
+            return data;
+        }
+
+        function renderCharts() {
+            const input = document.getElementById('dataInput').value;
+            if (!input.trim()) {
+                alert('Please paste your data first!');
+                return;
+            }
+
+            chartInstances.forEach(chart => chart.destroy());
+            chartInstances = [];
+
+            const data = parseCSV(input);
+            const container = document.getElementById('chartsContainer');
+            container.innerHTML = '';
+
+            Object.keys(data).forEach(category => {
+                const card = document.createElement('div');
+                card.className = 'chart-card';
+                
+                const canvas = document.createElement('canvas');
+                canvas.id = `chart-${category.replace(/\s+/g, '-')}`;
+                
+                card.innerHTML = `<div class="chart-title">${category}</div>`;
+                card.appendChild(canvas);
+                container.appendChild(card);
+
+                const chartType = data[category].length > 6 ? 'bar' : 
+                                 category.includes('Challenge') ? 'doughnut' : 'bar';
+
+                const ctx = canvas.getContext('2d');
+                const chart = new Chart(ctx, {
+                    type: chartType,
+                    data: {
+                        labels: data[category].map(d => d.label),
+                        datasets: [{
+                            label: category,
+                            data: data[category].map(d => d.value),
+                            backgroundColor: [
+                                '#00a3e0', '#0066cc', '#4a90e2', '#a8c8e8', '#003d7a',
+                                '#5eb3d6', '#1e88e5', '#42a5f5', '#64b5f6', '#90caf9'
+                            ],
+                            borderWidth: 0,
+                            borderRadius: chartType === 'bar' ? 6 : 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: true,
+                        plugins: {
+                            legend: { 
+                                display: chartType === 'doughnut',
+                                position: 'bottom'
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return context.label + ': ' + context.parsed + (chartType === 'doughnut' ? '%' : '');
+                                    }
+                                }
+                            }
+                        },
+                        scales: chartType === 'bar' ? {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return value + '%';
+                                    }
+                                }
+                            }
+                        } : {}
+                    }
+                });
+
+                chartInstances.push(chart);
+            });
+
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleDateString();
+        }
+
+        document.getElementById('lastUpdate').textContent = new Date().toLocaleDateString();
+    </script>
+</body>
+</html>
